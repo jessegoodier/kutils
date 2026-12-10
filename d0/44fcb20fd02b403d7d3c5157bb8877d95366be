@@ -1,0 +1,16 @@
+go.mod
+  h_cca6aa2712613d 3,6-10,17,19-33,39,41-48,53-55
+go.sum
+  h_cca6aa2712613d 7-8,11-46,54-55,69-70,72-73,79-96,105-110,113-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d044fcb20fd02b403d7d3c5157bb8877d95366be",
+  "prompts": {},
+  "humans": {
+    "h_cca6aa2712613d": {
+      "author": "jesse goodier <31039225+jessegoodier@users.noreply.github.com>"
+    }
+  }
+}
