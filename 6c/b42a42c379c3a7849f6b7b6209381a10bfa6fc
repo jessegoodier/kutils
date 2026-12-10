@@ -1,0 +1,14 @@
+cmd/ksd/main.go
+  h_cca6aa2712613d 369,383,434-435,437,533,593,600,611,623,630,633,643,660
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6cb42a42c379c3a7849f6b7b6209381a10bfa6fc",
+  "prompts": {},
+  "humans": {
+    "h_cca6aa2712613d": {
+      "author": "jesse goodier <31039225+jessegoodier@users.noreply.github.com>"
+    }
+  }
+}
