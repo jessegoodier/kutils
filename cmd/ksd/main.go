@@ -366,7 +366,7 @@ func printSecretTable(w io.Writer, secrets []corev1.Secret, width int) {
 	for i := 0; i < cols; i++ {
 		b.WriteString(cell(i, header[i], hdrStyle))
 	}
-	fmt.Fprintln(w, b.String())
+	_, _ = fmt.Fprintln(w, b.String())
 
 	for _, r := range rows {
 		b.Reset()
@@ -380,7 +380,7 @@ func printSecretTable(w io.Writer, secrets []corev1.Secret, width int) {
 			}
 			b.WriteString(cell(i, r[i], st))
 		}
-		fmt.Fprintln(w, b.String())
+		_, _ = fmt.Fprintln(w, b.String())
 	}
 }
 
@@ -431,10 +431,10 @@ func blockScalarHeader(s string) string {
 		return "" // would need an explicit indentation indicator
 	}
 	trailing := len(s) - len(strings.TrimRight(s, "\n"))
-	switch {
-	case trailing == 0:
+	switch trailing {
+	case 0:
 		return "|-"
-	case trailing == 1:
+	case 1:
 		return "|"
 	default:
 		return "|+"
@@ -530,7 +530,7 @@ func renderPretty(w io.Writer, s *corev1.Secret, full bool, width int) {
 }
 
 func renderPrettyAt(w io.Writer, s *corev1.Secret, full bool, width int, now time.Time) {
-	p := func(format string, a ...any) { fmt.Fprintf(w, format+"\n", a...) }
+	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format+"\n", a...) }
 
 	// Header (a YAML comment, so the output stays valid YAML).
 	keysWord := "keys"
@@ -590,14 +590,14 @@ func writeStringMap(w io.Writer, name string, m map[string]string) {
 	if len(m) == 0 {
 		return
 	}
-	fmt.Fprintf(w, "  %s\n", styleKey.Sprint(name+":"))
+	_, _ = fmt.Fprintf(w, "  %s\n", styleKey.Sprint(name+":"))
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		fmt.Fprintf(w, "    %s %s\n", styleKey.Sprint(yamlScalar(k)+":"), styleString.Sprint(yamlScalar(m[k])))
+		_, _ = fmt.Fprintf(w, "    %s %s\n", styleKey.Sprint(yamlScalar(k)+":"), styleString.Sprint(yamlScalar(m[k])))
 	}
 }
 
@@ -608,7 +608,7 @@ func renderEntry(w io.Writer, key string, raw []byte, width int, now time.Time) 
 	keyOut := styleKey.Sprint(yamlScalar(key) + ":")
 
 	if !isText(raw) {
-		fmt.Fprintf(w, "%s%s %s\n", indent, keyOut, styleBinary.Sprintf("<binary %d bytes>", len(raw)))
+		_, _ = fmt.Fprintf(w, "%s%s %s\n", indent, keyOut, styleBinary.Sprintf("<binary %d bytes>", len(raw)))
 		return
 	}
 	val := string(raw)
@@ -620,17 +620,17 @@ func renderEntry(w io.Writer, key string, raw []byte, width int, now time.Time) 
 	}
 
 	if hdr := blockScalarHeader(val); hdr != "" {
-		fmt.Fprintf(w, "%s%s %s\n", indent, keyOut, styleMeta.Sprint(hdr))
+		_, _ = fmt.Fprintf(w, "%s%s %s\n", indent, keyOut, styleMeta.Sprint(hdr))
 		lines := strings.Split(val, "\n")
 		if hdr != "|-" {
 			lines = lines[:len(lines)-1] // drop the empty element after the final newline
 		}
 		for _, line := range lines {
 			if line == "" {
-				fmt.Fprintln(w)
+				_, _ = fmt.Fprintln(w)
 				continue
 			}
-			fmt.Fprintf(w, "%s  %s\n", indent, styleString.Sprint(line))
+			_, _ = fmt.Fprintf(w, "%s  %s\n", indent, styleString.Sprint(line))
 		}
 		return
 	}
@@ -640,7 +640,7 @@ func renderEntry(w io.Writer, key string, raw []byte, width int, now time.Time) 
 	if isNumberish(val) {
 		st = styleNumber
 	}
-	fmt.Fprintf(w, "%s%s %s\n", indent, keyOut, st.Sprint(scalar))
+	_, _ = fmt.Fprintf(w, "%s%s %s\n", indent, keyOut, st.Sprint(scalar))
 }
 
 func renderCertComment(w io.Writer, indent string, c certInfo, width int, now time.Time) {
@@ -657,7 +657,7 @@ func renderCertComment(w io.Writer, indent string, c certInfo, width int, now ti
 		if suffix != "" {
 			out += suffixStyle.Sprint(suffix)
 		}
-		fmt.Fprintln(w, out)
+		_, _ = fmt.Fprintln(w, out)
 	}
 
 	meta := color.Style{styleMeta}
