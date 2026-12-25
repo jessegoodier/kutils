@@ -8,7 +8,16 @@
 
   postUpdateOptions: ["gomodTidy"],
 
+  // Renovate merges by itself, and only when every check has passed. GitHub's own
+  // auto-merge waits only for checks that branch protection requires.
+  platformAutomerge: false,
+
   packageRules: [
+    {
+      description: "Merge minor and patch updates once CI passes; major updates wait for review",
+      matchUpdateTypes: ["minor", "patch", "digest"],
+      automerge: true,
+    },
     {
       description: "CI and releases build with the go directive's version, so keep it current",
       matchManagers: ["gomod"],
@@ -48,6 +57,7 @@
     {
       description: "A new kind release changes which Kubernetes versions it supports",
       matchPackageNames: ["sigs.k8s.io/kind"],
+      automerge: false,
       prBodyNotes: ["Check the kind release notes and update the `kindest/node` images in `ci.yml` to the newest and oldest it lists."],
     },
   ],
@@ -59,15 +69,6 @@
       managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
       matchStrings: ["KIND_VERSION: (?<currentValue>v\\S+)"],
       depNameTemplate: "sigs.k8s.io/kind",
-      datasourceTemplate: "go",
-    },
-    {
-      customType: "regex",
-      description: "golangci-lint version in CI",
-      managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
-      matchStrings: ["golangci-lint-action@\\S+\\s+with:\\s+version: (?<currentValue>v\\S+)"],
-      depNameTemplate: "golangci-lint",
-      packageNameTemplate: "github.com/golangci/golangci-lint/v2",
       datasourceTemplate: "go",
     },
     {
