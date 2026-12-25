@@ -37,8 +37,10 @@ Tasks are run with [`just`](https://github.com/casey/just) (see `justfile`; `jus
 
 `.github/workflows/ci.yml` runs on pull requests and `main`: tidy check, vet, race tests, cross-compile, golangci-lint, govulncheck, and `e2e/run.sh` on the newest and oldest Kubernetes images for the pinned kind version. `CI OK` summarizes all of them and is the one status to require in branch protection.
 
+Renovate (`renovate.json5`) opens the dependency PRs: Go modules, the `go` directive, GitHub Actions, and the kind and golangci-lint versions in `ci.yml`. When kind itself is bumped, update the `kindest/node` images in the matrix by hand.
+
 ## Versioning and release
 
 - The version is a `var version = "dev"` in each `main.go`, overridden with `-X main.version=...`; when still `dev`, `init()` falls back to the module version from `debug.ReadBuildInfo` (so `go install ...@vX` reports correctly).
 - Releases are driven by `.github/workflows/release.yml`: it bumps `VERSION`, commits `chore: release vX.Y.Z`, tags, builds binaries, and publishes (Homebrew tap: `jessegoodier/kutils`). Don't bump `VERSION` or tag manually.
-- The Go version in `go.mod` is bumped deliberately (CI uses `go-version-file: go.mod`).
+- The Go version in `go.mod` is bumped by Renovate or `just update` (CI uses `go-version-file: go.mod`).

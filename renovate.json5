@@ -1,0 +1,81 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended", ":semanticCommitTypeAll(chore)"],
+
+  // Give bad releases time to be pulled. Security fixes skip this wait.
+  minimumReleaseAge: "3 days",
+  osvVulnerabilityAlerts: true,
+
+  postUpdateOptions: ["gomodTidy"],
+
+  packageRules: [
+    {
+      description: "CI and releases build with the go directive's version, so keep it current",
+      matchManagers: ["gomod"],
+      matchDepTypes: ["golang"],
+      rangeStrategy: "bump",
+    },
+    {
+      description: "Kubernetes modules are released together and must match",
+      matchManagers: ["gomod"],
+      matchPackageNames: ["k8s.io/api", "k8s.io/apimachinery", "k8s.io/client-go"],
+      groupName: "kubernetes modules",
+    },
+    {
+      description: "Update indirect golang.org/x modules, a common source of govulncheck findings",
+      matchManagers: ["gomod"],
+      matchDepTypes: ["indirect"],
+      matchPackageNames: ["golang.org/x/**"],
+      enabled: true,
+    },
+    {
+      description: "One PR for all golang.org/x modules",
+      matchManagers: ["gomod"],
+      matchPackageNames: ["golang.org/x/**"],
+      groupName: "golang.org/x modules",
+    },
+    {
+      description: "Offer node image patches separately, so the next rule doesn't hide them",
+      matchPackageNames: ["kindest/node"],
+      separateMinorPatch: true,
+    },
+    {
+      description: "Keep each e2e job on its Kubernetes minor version",
+      matchPackageNames: ["kindest/node"],
+      matchUpdateTypes: ["major", "minor"],
+      enabled: false,
+    },
+    {
+      description: "A new kind release changes which Kubernetes versions it supports",
+      matchPackageNames: ["sigs.k8s.io/kind"],
+      prBodyNotes: ["Check the kind release notes and update the `kindest/node` images in `ci.yml` to the newest and oldest it lists."],
+    },
+  ],
+
+  customManagers: [
+    {
+      customType: "regex",
+      description: "kind version in CI",
+      managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
+      matchStrings: ["KIND_VERSION: (?<currentValue>v\\S+)"],
+      depNameTemplate: "sigs.k8s.io/kind",
+      datasourceTemplate: "go",
+    },
+    {
+      customType: "regex",
+      description: "golangci-lint version in CI",
+      managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
+      matchStrings: ["golangci-lint-action@\\S+\\s+with:\\s+version: (?<currentValue>v\\S+)"],
+      depNameTemplate: "golangci-lint",
+      packageNameTemplate: "github.com/golangci/golangci-lint/v2",
+      datasourceTemplate: "go",
+    },
+    {
+      customType: "regex",
+      description: "kind node images in the CI matrix",
+      managerFilePatterns: ["/^\\.github/workflows/ci\\.yml$/"],
+      matchStrings: ["image: (?<depName>kindest/node):(?<currentValue>v[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      datasourceTemplate: "docker",
+    },
+  ],
+}
