@@ -14,16 +14,51 @@ cluster="kutils-e2e-$$"
 work=$(mktemp -d)
 export KUBECONFIG="$work/kubeconfig"
 export NO_COLOR=1
+cluster_created=0
+passed=0
 failures=0
+summary_rows=()
+failure_details=""
+
+write_summary() {
+  local status=$1
+  [[ -n ${GITHUB_STEP_SUMMARY:-} ]] || return 0
+  local label=${E2E_LABEL:-${image:-kind}}
+  local total=$((passed + failures))
+  {
+    if [[ $total -eq 0 ]]; then
+      echo "### ${label} — setup failed ❌ (exit ${status})"
+    elif [[ $failures -eq 0 ]]; then
+      echo "### ${label} — ${passed}/${total} passed ✅"
+    else
+      echo "### ${label} — ${passed}/${total} passed, ${failures} failed ❌"
+      echo ""
+      printf '%s' "$failure_details"
+    fi
+    if [[ $total -gt 0 ]]; then
+      echo ""
+      echo "<details>"
+      echo "<summary>All ${total} checks</summary>"
+      echo ""
+      echo "| Status | Check |"
+      echo "|---|---|"
+      printf '%s\n' "${summary_rows[@]}"
+      echo "</details>"
+    fi
+  } >> "$GITHUB_STEP_SUMMARY"
+}
 
 cleanup() {
   status=$?
-  if [[ $status -ne 0 ]]; then
+  write_summary "$status"
+  if [[ $status -ne 0 && -f $KUBECONFIG ]]; then
     echo "==> Cluster state at failure"
     kubectl get nodes,pods,pv,pvc -A -o wide || true
     kubectl get events -n e2e || true
   fi
-  kind delete cluster --name "$cluster" || true
+  if [[ $cluster_created -eq 1 ]]; then
+    kind delete cluster --name "$cluster" || true
+  fi
   rm -rf "$work"
   exit "$status"
 }
@@ -38,10 +73,17 @@ check() {
   out=$(sed $'s/\x1b\\[[0-9;]*m//g' <<<"$out")
   if [[ $status -eq 0 ]] && grep -Eq -- "$regex" <<<"$out"; then
     echo "ok   - $desc"
+    passed=$((passed + 1))
+    summary_rows+=("| ✅ | ${desc} |")
   else
     echo "FAIL - $desc (exit $status, wanted /$regex/)"
     sed 's/^/       /' <<<"$out"
     failures=$((failures + 1))
+    summary_rows+=("| ❌ | ${desc} |")
+    failure_details+=$'\n'"- **${desc}** (exit ${status}, wanted \`/${regex}/\`)
+\`\`\`
+${out}
+\`\`\`"$'\n'
   fi
 }
 
@@ -52,10 +94,17 @@ check_json() {
   out=$("$@") || status=$?
   if [[ $status -eq 0 ]] && jq -e "$filter" <<<"$out" >/dev/null; then
     echo "ok   - $desc"
+    passed=$((passed + 1))
+    summary_rows+=("| ✅ | ${desc} |")
   else
     echo "FAIL - $desc (exit $status, wanted $filter)"
     sed 's/^/       /' <<<"$out"
     failures=$((failures + 1))
+    summary_rows+=("| ❌ | ${desc} |")
+    failure_details+=$'\n'"- **${desc}** (exit ${status}, wanted \`${filter}\`)
+\`\`\`
+${out}
+\`\`\`"$'\n'
   fi
 }
 
@@ -66,7 +115,12 @@ done
 PATH="$work/bin:$PATH"
 
 echo "==> Creating cluster $cluster"
-kind create cluster --name "$cluster" --wait 120s ${image:+--image "$image"}
+kind_args=(create cluster --name "$cluster" --wait 120s)
+if [[ -n $image ]]; then
+  kind_args+=(--image "$image")
+fi
+cluster_created=1
+kind "${kind_args[@]}"
 node=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')
 
 echo "==> Applying fixtures"
@@ -97,7 +151,7 @@ check_json "kgpv json: bound volume" \
 check_json "kgpv json: unbound volume" \
   'any(.[]; .PVName == "e2e-unbound" and .PVCName == "UNBOUND")' kgpv --output json
 check "kgpv csv" '^e2e,web,.*,1Gi,standard,data$' kgpv --output csv
-check "kgpv yaml" 'data' kgpv --output yaml
+check "kgpv yaml" '^  pvc: data$' kgpv --output yaml
 
 check "ksd decodes values" '^ +username: e2e-user$' ksd -n e2e creds
 check "ksd -k prints one value" '^e2e-user$' ksd -n e2e creds -k username

@@ -6,6 +6,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 permissions:
   contents: read
 
@@ -67,7 +70,23 @@ jobs:
           go-version-file: go.mod
 
       - name: Run govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: |
+          set +e
+          OUTPUT=$(go run golang.org/x/vuln/cmd/govulncheck@latest ./... 2>&1)
+          EXIT_CODE=$?
+          echo "$OUTPUT"
+          {
+            echo "## Security Scan"
+            if [ "$EXIT_CODE" -eq 0 ]; then
+              echo "✅ No vulnerabilities found"
+            else
+              echo "❌ Vulnerabilities found"
+              echo '```'
+              echo "$OUTPUT"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$EXIT_CODE"
 
   e2e:
     name: kind (Kubernetes ${{ matrix.k8s }})
@@ -95,6 +114,8 @@ jobs:
         run: go install "sigs.k8s.io/kind@${KIND_VERSION}"
 
       - name: Run all tools against a kind cluster
+        env:
+          E2E_LABEL: kind (Kubernetes ${{ matrix.k8s }})
         run: e2e/run.sh "${{ matrix.image }}"
 
   # Single status to require in branch protection, whatever the matrix contains.
@@ -106,9 +127,32 @@ jobs:
     steps:
       - name: Check that every job succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          TEST_RESULT: ${{ needs.test.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
         run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do
+          icon() {
+            case "$1" in
+              success)   echo "✅" ;;
+              failure)   echo "❌" ;;
+              cancelled) echo "🚫" ;;
+              skipped)   echo "⏭️" ;;
+              *)         echo "❔" ;;
+            esac
+          }
+
+          {
+            echo "## CI Summary"
+            echo ""
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| Test | $(icon "$TEST_RESULT") $TEST_RESULT |"
+            echo "| Lint | $(icon "$LINT_RESULT") $LINT_RESULT |"
+            echo "| Security scan | $(icon "$SECURITY_RESULT") $SECURITY_RESULT |"
+            echo "| E2E (kind) | $(icon "$E2E_RESULT") $E2E_RESULT |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for result in "$TEST_RESULT" "$LINT_RESULT" "$SECURITY_RESULT" "$E2E_RESULT"; do
             [ "$result" = "success" ] || exit 1
           done
