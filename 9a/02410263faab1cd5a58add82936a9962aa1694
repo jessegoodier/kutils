@@ -1,0 +1,18 @@
+.github/workflows/ci.yml
+  h_cca6aa2712613d 9-11,73-89,117-118,130-133,135-156
+e2e/fixtures.yaml
+  h_cca6aa2712613d 45,69
+e2e/run.sh
+  h_cca6aa2712613d 17-18,20-49,53-54,59-61,76-77,82-86,97-98,103-107,118-123,154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9a02410263faab1cd5a58add82936a9962aa1694",
+  "prompts": {},
+  "humans": {
+    "h_cca6aa2712613d": {
+      "author": "jesse goodier <31039225+jessegoodier@users.noreply.github.com>"
+    }
+  }
+}
