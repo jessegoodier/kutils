@@ -35,6 +35,10 @@ install:
 test:
     go test ./...
 
+# Run all tools against a throwaway kind cluster (needs docker, kind, kubectl, jq)
+e2e image="":
+    e2e/run.sh {{image}}
+
 # Run go vet
 vet:
     go vet ./...

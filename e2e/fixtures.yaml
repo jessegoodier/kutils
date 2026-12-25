@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: creds
+  namespace: e2e
+stringData:
+  username: e2e-user
+  config: |
+    line one
+    line two
+---
+# Provisioned dynamically by kind's default StorageClass once "web" mounts it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data
+  namespace: e2e
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: e2e-unbound
+spec:
+  storageClassName: e2e-none
+  accessModes: [ReadWriteOnce]
+  capacity:
+    storage: 2Gi
+  hostPath:
+    path: /tmp/e2e-unbound
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: e2e
+spec:
+  terminationGracePeriodSeconds: 0
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: [sleep, "3600"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 16Mi
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: data
+---
+# Fails once, then stays up: gives a stable restart count of 1 with reason Error.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: flaky
+  namespace: e2e
+spec:
+  terminationGracePeriodSeconds: 0
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: [sh, -c, "[ -e /state/ran ] || { touch /state/ran; exit 1; }; sleep 3600"]
+      volumeMounts:
+        - name: state
+          mountPath: /state
+  volumes:
+    - name: state
+      emptyDir: {}

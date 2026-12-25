@@ -20,6 +20,7 @@ Tasks are run with [`just`](https://github.com/casey/just) (see `justfile`; `jus
 - `just setup` — install golangci-lint and govulncheck
 - `just build` — build all binaries into `./bin` (injects version from `VERSION` via ldflags)
 - `just test` — `go test ./...`; single test: `go test ./cmd/kgc -run TestName`
+- `just e2e` — run all tools against a throwaway kind cluster (`e2e/run.sh`, fixtures in `e2e/fixtures.yaml`); add a check there when a tool's cluster-facing behavior changes
 - `just lint` / `just fix` / `just fmt` — golangci-lint (v2), auto-fix, gofmt
 - `just check` — fmt, vet, lint, test, govulncheck
 - `just cve` / `just fix-cves` — scan for / auto-bump vulnerable modules
@@ -31,6 +32,10 @@ Tasks are run with [`just`](https://github.com/casey/just) (see `justfile`; `jus
 - After each code change, run `just build` from the `kutils` directory so the binaries in `./bin` reflect the latest changes.
 - In the final response, report the build result and provide the runnable path for each affected tool (for example, `~/git-jesse/kutils-root/kutils/bin/kgn`) with example arguments that exercise the behavior just changed.
 - If the build fails, explain the failure and do not present an older binary as containing the changes.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests and `main`: tidy check, vet, race tests, cross-compile, golangci-lint, govulncheck, and `e2e/run.sh` on the newest and oldest Kubernetes images for the pinned kind version. `CI OK` summarizes all of them and is the one status to require in branch protection.
 
 ## Versioning and release
 
