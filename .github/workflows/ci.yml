@@ -36,14 +36,27 @@ jobs:
       - name: Run tests
         run: go test -race ./...
 
-      - name: Cross-compile
-        run: |
-          for goos in linux darwin windows; do
-            for goarch in amd64 arm64; do
-              echo "building ${goos}/${goarch}"
-              CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build ./...
-            done
-          done
+  build:
+    name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        goos: [linux, darwin, windows]
+        goarch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build all tools
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: go build ./...
 
   lint:
     name: Lint
@@ -122,12 +135,13 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [test, lint, security, e2e]
+    needs: [test, build, lint, security, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Check that every job succeeded
         env:
           TEST_RESULT: ${{ needs.test.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
@@ -148,11 +162,12 @@ jobs:
             echo "| Check | Result |"
             echo "|---|---|"
             echo "| Test | $(icon "$TEST_RESULT") $TEST_RESULT |"
+            echo "| Build | $(icon "$BUILD_RESULT") $BUILD_RESULT |"
             echo "| Lint | $(icon "$LINT_RESULT") $LINT_RESULT |"
             echo "| Security scan | $(icon "$SECURITY_RESULT") $SECURITY_RESULT |"
             echo "| E2E (kind) | $(icon "$E2E_RESULT") $E2E_RESULT |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for result in "$TEST_RESULT" "$LINT_RESULT" "$SECURITY_RESULT" "$E2E_RESULT"; do
+          for result in "$TEST_RESULT" "$BUILD_RESULT" "$LINT_RESULT" "$SECURITY_RESULT" "$E2E_RESULT"; do
             [ "$result" = "success" ] || exit 1
           done
