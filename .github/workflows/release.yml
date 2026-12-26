@@ -291,12 +291,20 @@ jobs:
               continue
             fi
 
-            sed -i "s|version \".*\"|version \"${VERSION}\"|" "$FORMULA"
+            # Homebrew reads the version from the download URLs
+            sed -i '/^  version "/d' "$FORMULA"
+            sed -i -E "s#/download/v[^/]*/${TOOL}_.*_(darwin|linux)_#/download/v${VERSION}/${TOOL}_${VERSION}_\1_#" "$FORMULA"
             # Update sha256 values by matching the comment marker on each line
             sed -i "s|sha256 \".*\" # darwin_amd64|sha256 \"${DARWIN_AMD64}\" # darwin_amd64|" "$FORMULA"
             sed -i "s|sha256 \".*\" # darwin_arm64|sha256 \"${DARWIN_ARM64}\" # darwin_arm64|" "$FORMULA"
             sed -i "s|sha256 \".*\" # linux_amd64|sha256 \"${LINUX_AMD64}\" # linux_amd64|" "$FORMULA"
             sed -i "s|sha256 \".*\" # linux_arm64|sha256 \"${LINUX_ARM64}\" # linux_arm64|" "$FORMULA"
+
+            # Never publish new checksums next to old download URLs
+            if [ "$(grep -c "/download/v${VERSION}/${TOOL}_${VERSION}_" "$FORMULA")" -ne 4 ]; then
+              echo "::error::Expected 4 download URLs for ${VERSION} in ${FORMULA}"
+              exit 1
+            fi
           done
 
       - name: Commit and push
