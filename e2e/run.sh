@@ -114,6 +114,27 @@ for tool in kgc kgpv ksd kgn; do
 done
 PATH="$work/bin:$PATH"
 
+# Registries rate-limit CI runners, so download the fixture image once, with
+# retries and Docker Hub as a second source, and load it into the cluster below.
+echo "==> Downloading the fixture image"
+fixture_image=$(awk '$1 == "image:" { print $2; exit }' e2e/fixtures.yaml)
+pull_fixture_image() {
+  local delay source
+  docker image inspect "$fixture_image" >/dev/null 2>&1 && return
+  for delay in 5 15 30 60 0; do
+    for source in "$fixture_image" "docker.io/${fixture_image#*/docker/}"; do
+      if docker pull --quiet "$source"; then
+        [[ $source == "$fixture_image" ]] || docker tag "$source" "$fixture_image"
+        return
+      fi
+    done
+    sleep "$delay"
+  done
+  echo "Could not download $fixture_image" >&2
+  return 1
+}
+pull_fixture_image
+
 echo "==> Creating cluster $cluster"
 kind_args=(create cluster --name "$cluster" --wait 120s)
 if [[ -n $image ]]; then
@@ -122,6 +143,9 @@ fi
 cluster_created=1
 kind "${kind_args[@]}"
 node=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')
+# Not "kind load": it imports every platform of the image, but newer Docker
+# versions only download the one for this machine.
+docker save "$fixture_image" | docker exec -i "$node" ctr -n k8s.io images import -
 
 echo "==> Applying fixtures"
 # The default ServiceAccount appears shortly after the namespace; pods need it.
