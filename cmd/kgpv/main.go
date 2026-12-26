@@ -96,6 +96,13 @@ func main() {
 		os.Exit(0)
 	}
 
+	// The flag package stops at the first positional argument, so flags after it
+	// would be ignored too.
+	if flag.NArg() > 0 {
+		fmt.Fprintf(os.Stderr, "error: unexpected argument %q\n", flag.Arg(0))
+		os.Exit(2)
+	}
+
 	// --show-all-fields enables every optional column
 	if *allFields {
 		*hidePod = false

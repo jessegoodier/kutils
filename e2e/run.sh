@@ -169,6 +169,9 @@ check "kgc --show-image" 'web .*busybox:1\.37' kgc -n e2e --show-image
 check "kgc -r hides pods without restarts" '^filtered$' \
   bash -c 'out=$(kgc -n e2e -r) && [[ $out == *flaky* && $out != *web* ]] && echo filtered'
 
+check "kgc rejects a positional argument" '^exit 2: .*use -n e2e$' \
+  bash -c 'out=$(kgc e2e 2>&1); echo "exit $?: $out"'
+
 check "kgpv table" '^e2e +web .*1Gi +standard +data' kgpv
 check_json "kgpv json: bound volume" \
   'any(.[]; .Namespace == "e2e" and .PVCName == "data" and .Pod == "web" and .SizeGi == "1Gi")' kgpv --output json
@@ -176,6 +179,9 @@ check_json "kgpv json: unbound volume" \
   'any(.[]; .PVName == "e2e-unbound" and .PVCName == "UNBOUND")' kgpv --output json
 check "kgpv csv" '^e2e,web,.*,1Gi,standard,data$' kgpv --output csv
 check "kgpv yaml" '^  pvc: data$' kgpv --output yaml
+
+check "kgpv rejects a positional argument" '^exit 2: .*unexpected argument "e2e"$' \
+  bash -c 'out=$(kgpv e2e --output json 2>&1); echo "exit $?: $out"'
 
 check "ksd decodes values" '^ +username: e2e-user$' ksd -n e2e creds
 check "ksd -k prints one value" '^e2e-user$' ksd -n e2e creds -k username
