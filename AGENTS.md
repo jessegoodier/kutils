@@ -45,4 +45,5 @@ Renovate (`renovate.json5`) opens the dependency PRs: Go modules, the `go` direc
 
 - The version is a `var version = "dev"` in each `main.go`, overridden with `-X main.version=...`; when still `dev`, `init()` falls back to the module version from `debug.ReadBuildInfo` (so `go install ...@vX` reports correctly).
 - Releases are driven by `.github/workflows/release.yml`: it bumps `VERSION`, commits `chore: release vX.Y.Z`, tags, builds binaries, and publishes (Homebrew tap: `jessegoodier/kutils`). Don't bump `VERSION` or tag manually. Its version commit goes straight to `main` using the `RELEASE_DEPLOY_KEY` secret, a deploy key that the branch ruleset lets bypass the pull request rule.
+- `.github/workflows/weekly-release.yml` runs that workflow as a patch release every Monday if `go.mod` changed since the last tag and CI passes on `main`. If non-test Go code changed too, it leaves the release to a person. A failure opens an issue labeled `release-failure`.
 - The Go version in `go.mod` is bumped by Renovate or `just update` (CI uses `go-version-file: go.mod`).

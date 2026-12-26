@@ -1,0 +1,89 @@
+name: Weekly release
+
+# Ships merged dependency updates as a patch release, so they reach users
+# without anyone starting a release by hand.
+
+on:
+  schedule:
+    - cron: "23 10 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-release
+
+jobs:
+  check:
+    name: Look for dependency updates
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compare with the last release
+        id: check
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v*')
+          release=false
+          if git diff --quiet "$last" HEAD -- go.mod; then
+            message="No dependency updates since $last, nothing to release."
+          elif ! git diff --quiet "$last" HEAD -- '*.go' ':!*_test.go'; then
+            # Only a person can tell whether code changes are a patch, minor or major.
+            message="Dependencies and code changed since $last. Start the Release workflow by hand to choose the version."
+            echo "::warning::$message"
+          else
+            release=true
+            message="Dependencies changed since $last, releasing a patch version."
+          fi
+          echo "$message" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Release
+    needs: ci
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      bump: patch
+    secrets:
+      RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+  report:
+    name: Report failure
+    needs: [check, ci, release]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open_issue=$(gh issue list --label release-failure --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open_issue" ]; then
+            gh issue comment "$open_issue" --body "Failed again: $RUN_URL"
+            exit
+          fi
+          gh label create release-failure --color B60205 \
+            --description "The weekly release failed" --force
+          gh issue create --title "Weekly release failed" --label release-failure \
+            --body "The weekly release failed: $RUN_URL
+
+          If \"Bump version\" passed, the version is already tagged: use \"Re-run failed jobs\" on that run instead of starting a new release. Close this issue once it is fixed."
