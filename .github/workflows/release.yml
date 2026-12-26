@@ -83,9 +83,11 @@ jobs:
     outputs:
       new_version: ${{ steps.bump.outputs.new_version }}
     steps:
+      # The ruleset on main only accepts direct pushes from a deploy key.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       - name: Bump version
         id: bump
@@ -108,7 +110,8 @@ jobs:
           git add VERSION
           git commit -m "chore: release v${{ steps.bump.outputs.new_version }}"
           git tag -a "v${{ steps.bump.outputs.new_version }}" -m "Release v${{ steps.bump.outputs.new_version }}"
-          git push origin HEAD --tags
+          # Atomic: never publish the tag if the commit is rejected
+          git push --atomic origin HEAD --tags
 
   build:
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
