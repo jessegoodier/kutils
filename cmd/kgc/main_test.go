@@ -153,3 +153,23 @@ func TestRowCols(t *testing.T) {
 		t.Errorf("rowCols() ready col = %q, want Completed", cols[2])
 	}
 }
+
+func TestUnexpectedArg(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      []string
+		namespace string
+		want      string
+	}{
+		{name: "no arguments"},
+		{name: "suggests -n", args: []string{"e2e", "-r"}, want: `unexpected argument "e2e"; to list a namespace, use -n e2e`},
+		{name: "namespace already set", args: []string{"web"}, namespace: "e2e", want: `unexpected argument "web"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := unexpectedArg(tt.args, tt.namespace); got != tt.want {
+				t.Errorf("unexpectedArg() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

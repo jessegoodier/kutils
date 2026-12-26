@@ -126,6 +126,19 @@ _kgc
 	}
 }
 
+// unexpectedArg returns an error message if any positional arguments are left.
+// The flag package stops at the first one, so later flags would be ignored too.
+func unexpectedArg(args []string, namespace string) string {
+	if len(args) == 0 {
+		return ""
+	}
+	msg := fmt.Sprintf("unexpected argument %q", args[0])
+	if namespace == "" {
+		msg += fmt.Sprintf("; to list a namespace, use -n %s", args[0])
+	}
+	return msg
+}
+
 func main() {
 	var kubeconfig *string
 	kubeconfigDefault := "~/.kube/config"
@@ -163,6 +176,11 @@ func main() {
 	if *versionFlag {
 		fmt.Println("kgc", version)
 		return
+	}
+
+	if msg := unexpectedArg(flag.Args(), *namespace); msg != "" {
+		fmt.Fprintln(os.Stderr, "error:", msg)
+		os.Exit(2)
 	}
 
 	config, err := clientcmd.BuildConfigFromFlags("", *kubeconfig)
