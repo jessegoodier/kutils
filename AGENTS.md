@@ -37,7 +37,7 @@ Tasks are run with [`just`](https://github.com/casey/just) (see `justfile`; `jus
 
 `.github/workflows/ci.yml` runs on pull requests and `main`: tidy check, vet, race tests, cross-compile, golangci-lint, govulncheck, and `e2e/run.sh` on the newest and oldest Kubernetes images for the pinned kind version. `CI OK` summarizes all of them and is the one status to require in branch protection.
 
-Renovate (`renovate.json5`) opens the dependency PRs: Go modules, the `go` directive, GitHub Actions, and the kind and golangci-lint versions in `ci.yml`. When kind itself is bumped, update the `kindest/node` images in the matrix by hand.
+Renovate (`renovate.json5`) opens the dependency PRs: Go modules, the `go` directive, GitHub Actions, and the kind and golangci-lint versions in `ci.yml`. It merges minor and patch updates itself once every check passes; major updates and kind wait for review. When kind itself is bumped, update the `kindest/node` images in the matrix by hand.
 
 ## Versioning and release
 
