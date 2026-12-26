@@ -19,7 +19,7 @@ jobs:
   report:
     name: Report
     needs: ci
-    if: always() && github.ref_name == github.event.repository.default_branch
+    if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       actions: read

@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  workflow_call: # used by nightly.yml
+  workflow_call: # used by nightly.yml and weekly-release.yml
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

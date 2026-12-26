@@ -12,6 +12,16 @@ on:
           - patch
           - minor
           - major
+  workflow_call: # used by weekly-release.yml
+    inputs:
+      bump:
+        required: true
+        type: string
+    secrets:
+      RELEASE_DEPLOY_KEY:
+        required: true
+      HOMEBREW_TAP_TOKEN:
+        required: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -94,7 +104,7 @@ jobs:
         run: |
           CURRENT=$(cat VERSION | tr -d '[:space:]')
           IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
-          case "${{ github.event.inputs.bump }}" in
+          case "${{ inputs.bump }}" in
             major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
             minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
             patch) PATCH=$((PATCH + 1)) ;;
